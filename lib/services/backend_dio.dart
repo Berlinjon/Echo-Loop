@@ -15,6 +15,7 @@ library;
 
 import 'package:dio/dio.dart';
 
+import '../config/auth_config.dart';
 import 'api_log_interceptor.dart';
 import 'app_logger.dart';
 import 'client_info.dart';
@@ -79,6 +80,7 @@ Dio createBackendDio({
 /// [authRetryOnceOptions] 显式 opt-in 时刷新并重放一次。
 Dio createAuthenticatedBackendDio({
   required SupabaseTokenCoordinator? tokenCoordinator,
+  String? staticAccessToken,
   String baseUrl = '',
   RuntimeEndpointRouter? endpointRouter,
   String? appVersion,
@@ -101,6 +103,12 @@ Dio createAuthenticatedBackendDio({
       0,
       _AuthenticatedBackendInterceptor(dio, tokenCoordinator),
     );
+  } else {
+    // 自建代理模式无 Supabase Token Gate，直接写入静态 Bearer 供自建后端鉴权。
+    final token = (staticAccessToken ?? selfHostedApiToken).trim();
+    if (token.isNotEmpty) {
+      dio.options.headers['Authorization'] = 'Bearer $token';
+    }
   }
   return dio;
 }

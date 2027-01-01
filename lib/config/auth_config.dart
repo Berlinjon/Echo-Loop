@@ -22,6 +22,13 @@ const supabasePublishableKey = String.fromEnvironment(
 /// iOS / macOS 不接 Google 登录，无需配。
 const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
+/// 自建代理模式访问令牌（可选，留空则完全保持官方 Supabase 登录逻辑）。
+///
+/// 通过 `--dart-define=SELF_HOSTED_API_TOKEN=...` 或 `.env` 注入。
+/// 配置后客户端使用本地固定会话跳过登录拦截，并将此令牌作为 Bearer Token
+/// 发送给自建中转服务鉴权。
+const selfHostedApiToken = String.fromEnvironment('SELF_HOSTED_API_TOKEN');
+
 /// 按当前启动时的地区快照选择 Supabase 地址。
 ///
 /// 中国地址未配置时返回 null，避免中国用户静默回退到全球地址。

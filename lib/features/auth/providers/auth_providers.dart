@@ -9,6 +9,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../../analytics/analytics_providers.dart';
+import '../../../config/auth_config.dart';
 import '../../../providers/startup_bootstrap_provider.dart';
 import '../../../services/app_logger.dart';
 import '../../../services/supabase_token_coordinator.dart';
@@ -334,6 +335,23 @@ final authControllerProvider = Provider<AuthController>((ref) {
   return AuthController(ref);
 });
 
+/// 自建代理模式访问令牌 Provider（默认读取编译期 `SELF_HOSTED_API_TOKEN`；测试可 override）。
+final selfHostedApiTokenProvider = Provider<String>((ref) {
+  return selfHostedApiToken;
+});
+
+Session _createSelfHostedSession(String accessToken) => Session(
+  accessToken: accessToken,
+  tokenType: 'bearer',
+  user: User(
+    id: 'self-hosted-user',
+    appMetadata: const {},
+    userMetadata: const {},
+    aud: 'authenticated',
+    createdAt: '2026-01-01T00:00:00.000Z',
+  ),
+);
+
 /// 当前 Supabase Session 的响应式来源。
 ///
 /// 首值：SDK 启动完成后 `onAuthStateChange` 发出的 `initialSession` 事件。
@@ -342,7 +360,13 @@ final authControllerProvider = Provider<AuthController>((ref) {
 ///
 /// 地区与配置尚未解析时保持 pending；确定当前进程所选 Supabase 配置不完整后
 /// emit `null`，等价于匿名态，调用方无需特殊判断。
+/// 若配置了 [selfHostedApiTokenProvider]，则直接返回固定本地会话以跳过登录拦截。
 final supabaseSessionProvider = StreamProvider<Session?>((ref) {
+  final customToken = ref.watch(selfHostedApiTokenProvider).trim();
+  if (customToken.isNotEmpty) {
+    AppLogger.log('AuthSession', '启用自建代理本地会话（跳过 Supabase 登录拦截）');
+    return Stream<Session?>.value(_createSelfHostedSession(customToken));
+  }
   final authConfiguration = ref.watch(supabaseAuthConfiguredProvider.future);
   return _sessionAfterStartup(ref, authConfiguration);
 });
@@ -447,10 +471,14 @@ Stream<Session?> _sessionAfterStartup(
 
 /// 自建后端鉴权请求共享的 Token Gate。
 ///
-/// 未配置 Supabase 的离线构建返回 null；生产 API client 只在非空时安装鉴权拦截器。
+/// 未配置 Supabase 的离线构建或自建代理模式返回 null；生产 API client 只在非空时
+/// 安装 Supabase JWT 校验拦截器。
 final supabaseTokenCoordinatorProvider = Provider<SupabaseTokenCoordinator?>((
   ref,
 ) {
+  if (ref.watch(selfHostedApiTokenProvider).trim().isNotEmpty) {
+    return null;
+  }
   if (!ref.watch(supabaseSdkReadyProvider)) {
     return null;
   }

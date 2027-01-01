@@ -4,6 +4,8 @@
 
 ## 已完成
 
+- [x] 支持自建 AI 中转代理（方案 B）：客户端新增可选编译期令牌 `SELF_HOSTED_API_TOKEN`（留空保持官方行为），并在独立目录 `proxy-worker/` 实现兼容 DeepSeek 与 Gemini 的 Cloudflare Workers 中转层（覆盖权益、文本类 AI 流式接口、基于 `gemini-transcribe-1` 与 Gemini Files API 的跟读/复述语音识别及云端词级字幕转录，以及公开接口透传）。**完成时间**：2027-01-01
+
 - [x] 修复 Android release 版跟读、复述开始录音即闪退：R8 裁剪了 ONNX Runtime 由 JNI 反射创建的 Java 类，首次 Silero VAD 推理时原生崩溃；proguard 增加 ONNX Runtime 保留规则。**完成时间**：2026-12-13
   - 本地验证：dev release 包 R8 产物不再裁剪 `ai.onnxruntime`；A06 真机跟读、复述均出现「首帧推理正常」，无崩溃。
 
