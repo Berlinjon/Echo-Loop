@@ -68,7 +68,11 @@ npm run deploy
 
 ## 3. 配置 Echo Loop 客户端并编译
 
-在仓库根目录基于 `.dev.env.template` 复制 `.prod.env`（已加入 `.gitignore`）：
+### 推荐：与官方原版共存（`dev` flavor）
+
+项目已内置 `dev` flavor（Android 包名 `app.echoloop.dev`、桌面名 `Echo Loop Dev`；iOS 包名 `top.echo-loop.dev`），安装后不会与官方 App 发生签名冲突，且 Android 会自动使用 debug 证书签名，无需自备正式 keystore。
+
+在仓库根目录复制 `.dev.env`（已加入 `.gitignore`，不会提交）：
 
 ```env
 API_BASE_URL=https://你的中转域名
@@ -76,17 +80,27 @@ API_CHINA_BASE_URL=https://你的中转域名
 SELF_HOSTED_API_TOKEN=与上方 PROXY_ACCESS_TOKEN 完全一致的随机字符串
 ```
 
-编译运行示例：
+编译共存版：
 
 ```bash
-# Android APK
-flutter build apk --release --dart-define-from-file=.prod.env
+# Android APK（产物：build/app/outputs/flutter-apk/app-dev-release.apk）
+flutter build apk --release --flavor dev --dart-define-from-file=.dev.env
+
+# iOS（需在 Mac + Xcode 用个人 Apple ID 签名安装）
+flutter build ios --release --flavor dev --dart-define-from-file=.dev.env
 
 # macOS
-flutter build macos --release --dart-define-from-file=.prod.env
+flutter build macos --release --dart-define-from-file=.dev.env
+```
 
-# iOS
-flutter build ipa --release --dart-define-from-file=.prod.env
+> **迁移原有学习数据**：安装好 **Echo Loop Dev** 后，先在原官方 App 内打开「**设置 → 备份与恢复**」导出备份，再到共存版中导入恢复即可保留全部素材、收藏和复习进度。
+
+### 可选：使用正式包名替换编译（`prod` flavor）
+
+如果你有自己的签名配置并希望使用正式包名，可改用 `.prod.env` 与 `--flavor prod`：
+
+```bash
+flutter build apk --release --flavor prod --dart-define-from-file=.prod.env
 ```
 
 ## 4. 后续如何同步官方更新
