@@ -27,7 +27,7 @@
 ```jsonc
 "vars": {
   "LLM_BASE_URL": "https://api.deepseek.com/v1",
-  "LLM_MODEL": "deepseek-chat",
+  "LLM_MODEL": "deepseek-flash",
   "GEMINI_TRANSCRIBE_MODEL": "gemini-transcribe-1",
   "UPSTREAM_API_BASE_URL": "https://www.echo-loop.top"
 }
@@ -38,7 +38,7 @@
 ```jsonc
 "vars": {
   "LLM_BASE_URL": "https://generativelanguage.googleapis.com/v1beta/openai",
-  "LLM_MODEL": "gemini-helium",
+  "LLM_MODEL": "gemini-3.1-flash-lite",
   "GEMINI_TRANSCRIBE_MODEL": "gemini-transcribe-1",
   "UPSTREAM_API_BASE_URL": "https://www.echo-loop.top"
 }

@@ -8,7 +8,7 @@ export default defineConfig({
       miniflare: {
         bindings: {
           LLM_BASE_URL: "https://mock-llm.test/v1",
-          LLM_MODEL: "deepseek-chat",
+          LLM_MODEL: "deepseek-flash",
           LLM_API_KEY: "test-llm-key",
           GEMINI_API_KEY: "test-gemini-key",
           GEMINI_TRANSCRIBE_MODEL: "gemini-transcribe-1",

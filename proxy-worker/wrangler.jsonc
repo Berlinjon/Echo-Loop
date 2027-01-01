@@ -19,8 +19,8 @@
     // 默认 DeepSeek OpenAI 兼容端点；切换 Gemini 改为：
     // https://generativelanguage.googleapis.com/v1beta/openai
     "LLM_BASE_URL": "https://api.deepseek.com/v1",
-    // 默认 DeepSeek 模型；切换 Gemini 改为 gemini-helium 等
-    "LLM_MODEL": "deepseek-chat",
+    // 默认 DeepSeek 模型；切换 Gemini 改为 gemini-3.1-flash-lite 等
+    "LLM_MODEL": "deepseek-flash",
     // Gemini 语音识别与云端字幕转录模型（Interactions API v1beta）
     "GEMINI_TRANSCRIBE_MODEL": "gemini-transcribe-1",
     // 非 AI 公共接口的官方透传目标

@@ -1,8 +1,8 @@
 /**
  * OpenAI 兼容 LLM 客户端（同时支持 DeepSeek 与 Gemini OpenAI 兼容端点）。
  *
- * - DeepSeek: `LLM_BASE_URL=https://api.deepseek.com/v1`, `LLM_MODEL=deepseek-chat`
- * - Gemini:   `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL=gemini-2.5-flash`
+ * - DeepSeek: `LLM_BASE_URL=https://api.deepseek.com/v1`, `LLM_MODEL=deepseek-flash`
+ * - Gemini:   `LLM_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`, `LLM_MODEL=gemini-3.1-flash-lite`
  */
 
 export interface ChatCompletionMessage {

@@ -35,7 +35,7 @@ describe("echo-loop-byok-proxy Worker", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as Record<string, unknown>;
     expect(body.ok).toBe(true);
-    expect(body.model).toBe("deepseek-chat");
+    expect(body.model).toBe("deepseek-flash");
   });
 
   it("未携带有效令牌访问受保护路由返回 401", async () => {
