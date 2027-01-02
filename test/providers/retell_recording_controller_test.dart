@@ -647,6 +647,7 @@ void main() {
       RealtimeAsrRepository? realtimeAsrRepository,
       bool pro = false,
       Session? session,
+      String selfHostedApiToken = '',
       void Function(String context)? onQuotaDivergence,
     }) {
       final container = ProviderContainer(
@@ -669,6 +670,7 @@ void main() {
           retellReviewAudioPreparerProvider.overrideWithValue(
             _TestReviewAudioPreparer(),
           ),
+          selfHostedApiTokenProvider.overrideWithValue(selfHostedApiToken),
           supabaseSessionProvider.overrideWithValue(
             AsyncData<Session?>(session),
           ),
@@ -829,6 +831,101 @@ void main() {
         state.currentAttempt?.status,
         SpeechPracticeAttemptStatus.noEnglishDetected,
       );
+    });
+
+    test('自建代理付费态跳过实时 ASR，改走同步音频评估且不取消录音', () async {
+      final backend = _FakeSpeechPracticeBackend();
+      final client = _FakeReviewBasicApiClient(
+        result: const RetellReviewBasicResult(
+          transcript: 'Hello world',
+          rating: RetellReviewBasicRating.perfect,
+        ),
+      );
+      final realtimeRepository = _FakeRealtimeAsrRepository(
+        _FakeRealtimeAsrConnection('should not be used'),
+      );
+      final container = cloudContainer(
+        backend: backend,
+        client: client,
+        realtimeAsrRepository: realtimeRepository,
+        pro: true,
+        session: FakeSession(),
+        selfHostedApiToken: 'proxy-secret',
+      );
+      final controller = container.read(
+        retellRecordingControllerProvider.notifier,
+      );
+      addTearDown(
+        () => disposeTestResources(
+          controller: controller,
+          container: container,
+          backend: backend,
+        ),
+      );
+
+      await controller.startRecording(
+        promptId: 'retell:cloud:self-hosted',
+        referenceText: 'Hello world',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(realtimeRepository.calls, 0);
+      expect(
+        container.read(retellRecordingControllerProvider).phase,
+        RetellRecordingPhase.recording,
+      );
+      expect(backend.cancelSessionCalls, 0);
+
+      backend.emitSpeechStarted();
+      await controller.stopAndEvaluate(referenceText: 'Hello world');
+      final state = container.read(retellRecordingControllerProvider);
+
+      expect(realtimeRepository.calls, 0);
+      expect(client.calls, 1);
+      expect(client.transcriptCalls, 0);
+      expect(client.lastAccessToken, 'test-access-token');
+      expect(state.phase, RetellRecordingPhase.idle);
+      expect(state.currentAttempt?.status, SpeechPracticeAttemptStatus.passed);
+      expect(state.currentAttempt?.hasRecording, isTrue);
+      expect(backend.cancelSessionCalls, 0);
+    });
+
+    test('空白自建令牌不改变官方付费档实时 ASR 路径', () async {
+      final backend = _FakeSpeechPracticeBackend();
+      final client = _FakeReviewBasicApiClient(
+        transcriptResult: const RetellReviewBasicResult(
+          transcript: 'The shop closes at eight.',
+          rating: RetellReviewBasicRating.fair,
+        ),
+      );
+      final realtimeRepository = _FakeRealtimeAsrRepository(
+        _FakeRealtimeAsrConnection('The shop closes at eight.'),
+      );
+      final container = cloudContainer(
+        backend: backend,
+        client: client,
+        realtimeAsrRepository: realtimeRepository,
+        pro: true,
+        session: FakeSession(),
+        selfHostedApiToken: '   ',
+      );
+      final controller = container.read(
+        retellRecordingControllerProvider.notifier,
+      );
+      addTearDown(
+        () => disposeTestResources(
+          controller: controller,
+          container: container,
+          backend: backend,
+        ),
+      );
+
+      final state = await recordAndStop(controller, container, backend);
+
+      expect(realtimeRepository.calls, 1);
+      expect(client.calls, 0);
+      expect(client.transcriptCalls, 1);
+      expect(state.currentAttempt?.score, RatingThresholds.retell.fair);
     });
 
     test('实时 ASR 额度用尽不取消录音，结束后保留可回放录音 badge', () async {

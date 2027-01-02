@@ -699,8 +699,10 @@ class SpeechRecordingController extends Notifier<SpeechRecordingState> {
         }
         return;
       }
-    } else if (ref.read(subscriptionControllerProvider).status ==
-        EntitlementStatus.premium) {
+    } else if (!ref.read(selfHostedProxyModeProvider) &&
+        ref.read(subscriptionControllerProvider).status ==
+            EntitlementStatus.premium) {
+      // 官方付费档只走实时 ASR；自建代理没有实时会话，继续走同步音频上传。
       final quotaRejection = _realtimeQuotaRejection;
       if (quotaRejection != null) {
         state = state.copyWith(
@@ -930,6 +932,11 @@ class SpeechRecordingController extends Notifier<SpeechRecordingState> {
     int generation,
     String promptId,
   ) async {
+    if (ref.read(selfHostedProxyModeProvider)) {
+      // 自建代理未实现 realtime-session，避免 401 后取消录音。
+      AppLogger.log('SpeechRec', 'ASR 路径=synchronous self_hosted');
+      return;
+    }
     final accessToken = ref.read(supabaseSessionProvider).value?.accessToken;
     if (accessToken == null || accessToken.isEmpty) return;
     try {

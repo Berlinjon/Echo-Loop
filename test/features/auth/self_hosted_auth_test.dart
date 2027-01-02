@@ -26,6 +26,7 @@ void main() {
       expect(session.user.id, 'self-hosted-user');
       expect(container.read(isAuthenticatedProvider), isTrue);
       expect(container.read(supabaseTokenCoordinatorProvider), isNull);
+      expect(container.read(selfHostedProxyModeProvider), isTrue);
     });
 
     test('空白令牌不触发自建代理会话，保持匿名回退', () async {
@@ -41,6 +42,7 @@ void main() {
       final session = await container.read(supabaseSessionProvider.future);
       expect(session, isNull);
       expect(container.read(isAuthenticatedProvider), isFalse);
+      expect(container.read(selfHostedProxyModeProvider), isFalse);
     });
 
     test('createAuthenticatedBackendDio 在无 coordinator 时注入静态 Bearer', () {
