@@ -728,8 +728,10 @@ class RetellRecordingController extends Notifier<RetellRecordingState> {
         );
         return;
       }
-    } else if (ref.read(subscriptionControllerProvider).status ==
-        EntitlementStatus.premium) {
+    } else if (!ref.read(selfHostedProxyModeProvider) &&
+        ref.read(subscriptionControllerProvider).status ==
+            EntitlementStatus.premium) {
+      // 官方付费档只走实时 ASR；自建代理没有实时会话，继续走同步音频上传。
       return;
     }
     File? preparedFile;
@@ -965,6 +967,11 @@ class RetellRecordingController extends Notifier<RetellRecordingState> {
         'RetellRec',
         'ASR 路径=synchronous entitlement=free_or_unknown',
       );
+      return;
+    }
+    if (ref.read(selfHostedProxyModeProvider)) {
+      // 自建代理未实现 realtime-session，避免 401 后取消录音。
+      AppLogger.log('RetellRec', 'ASR 路径=synchronous self_hosted');
       return;
     }
     final accessToken = ref.read(supabaseSessionProvider).value?.accessToken;

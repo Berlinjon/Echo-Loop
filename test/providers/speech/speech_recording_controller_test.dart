@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 // StateNotifier / StateProvider 已移入 legacy 库（Riverpod 3），此处保留旧写法
@@ -903,6 +904,7 @@ void main() {
       Session? session,
       RealtimeAsrRepository? realtimeAsrRepository,
       bool pro = false,
+      String selfHostedApiToken = '',
       void Function(String context)? onQuotaDivergence,
     }) {
       final container = ProviderContainer(
@@ -915,6 +917,7 @@ void main() {
             realtimeAsrRepositoryProvider.overrideWithValue(
               realtimeAsrRepository,
             ),
+          selfHostedApiTokenProvider.overrideWithValue(selfHostedApiToken),
           supabaseSessionProvider.overrideWithValue(
             AsyncData<Session?>(session),
           ),
@@ -1002,6 +1005,87 @@ void main() {
       expect(state.currentAttempt?.hasRecording, isTrue);
       expect(state.currentAttempt?.score, isNull);
       expect(reconciled, ['listenRepeat']);
+    });
+
+    test('自建代理付费态跳过实时 ASR，改走同步音频转录且不取消录音', () async {
+      final backend = _FakeSpeechPracticeBackend(autoEmitFinal: false);
+      final client = FakeListenRepeatTranscriptionClient(
+        transcript: 'Hello world',
+      );
+      final realtimeRepository = _FailingRealtimeAsrRepository();
+      final container = cloudContainer(
+        backend: backend,
+        client: client,
+        session: FakeSession(),
+        realtimeAsrRepository: realtimeRepository,
+        pro: true,
+        selfHostedApiToken: 'proxy-secret',
+      );
+      addTearDown(() async {
+        await container
+            .read(speechRecordingControllerProvider.notifier)
+            .fullReset();
+        await backend.dispose();
+      });
+
+      final controller = container.read(
+        speechRecordingControllerProvider.notifier,
+      );
+      await controller.startRecording(
+        promptId: 'shadowing:cloud:self-hosted',
+        referenceText: 'Hello world',
+      );
+      await Future<void>.delayed(Duration.zero);
+
+      expect(realtimeRepository.calls, 0);
+      expect(
+        container
+            .read(speechRecordingControllerProvider)
+            .isRecordingPrompt('shadowing:cloud:self-hosted'),
+        isTrue,
+      );
+      expect(backend.cancelSessionCalls, 0);
+
+      backend.emitSpeechStarted();
+      await controller.stopAndEvaluate(referenceText: 'Hello world');
+      final state = container.read(speechRecordingControllerProvider);
+
+      expect(realtimeRepository.calls, 0);
+      expect(client.calls, 1);
+      expect(client.lastAccessToken, 'test-access-token');
+      expect(state.phase, SpeechRecordingPhase.idle);
+      expect(state.currentAttempt?.status, SpeechPracticeAttemptStatus.passed);
+      expect(state.currentAttempt?.hasRecording, isTrue);
+      expect(backend.cancelSessionCalls, 0);
+    });
+
+    test('空白自建令牌不改变官方付费档实时 ASR 路径', () async {
+      final backend = _FakeSpeechPracticeBackend(autoEmitFinal: false);
+      final client = FakeListenRepeatTranscriptionClient(transcript: 'unused');
+      final realtimeRepository = _FakeRealtimeAsrRepository(
+        _FakeRealtimeAsrConnection('Hello world'),
+      );
+      final container = cloudContainer(
+        backend: backend,
+        client: client,
+        session: FakeSession(),
+        realtimeAsrRepository: realtimeRepository,
+        pro: true,
+        selfHostedApiToken: '   ',
+      );
+      addTearDown(() async {
+        await container
+            .read(speechRecordingControllerProvider.notifier)
+            .fullReset();
+        await backend.dispose();
+      });
+
+      final state = await recordAndStop(container, backend);
+
+      expect(realtimeRepository.calls, 1);
+      expect(client.calls, 0);
+      expect(state.currentAttempt?.status, SpeechPracticeAttemptStatus.passed);
+      expect(state.currentAttempt?.hasRecording, isTrue);
     });
 
     test('实时 ASR 额度用尽不取消跟读录音，结束后保留录音文件', () async {
@@ -1104,5 +1188,72 @@ class _QuotaRealtimeAsrRepository extends RealtimeAsrRepository {
       'quota used up',
       quotaRejection: rejection,
     );
+  }
+}
+
+class _FailingRealtimeAsrRepository extends RealtimeAsrRepository {
+  _FailingRealtimeAsrRepository()
+    : super(RealtimeAsrSessionService(Dio()), const IoRealtimeAsrTransport());
+
+  int calls = 0;
+
+  @override
+  Future<RealtimeAsrConnection> openSession({
+    required RealtimeAsrFeature feature,
+    required String accessToken,
+    String language = 'en',
+  }) async {
+    calls += 1;
+    throw const RealtimeAsrException('auth_required', 'realtime session 401');
+  }
+}
+
+class _FakeRealtimeAsrRepository extends RealtimeAsrRepository {
+  _FakeRealtimeAsrRepository(this.connection)
+    : super(RealtimeAsrSessionService(Dio()), const IoRealtimeAsrTransport());
+
+  final RealtimeAsrConnection connection;
+  int calls = 0;
+
+  @override
+  Future<RealtimeAsrConnection> openSession({
+    required RealtimeAsrFeature feature,
+    required String accessToken,
+    String language = 'en',
+  }) async {
+    calls += 1;
+    expect(feature, RealtimeAsrFeature.listenRepeat);
+    expect(accessToken, 'test-access-token');
+    return connection;
+  }
+}
+
+class _FakeRealtimeAsrConnection implements RealtimeAsrConnection {
+  _FakeRealtimeAsrConnection(this.transcript);
+
+  final String transcript;
+  final StreamController<String> _transcripts =
+      StreamController<String>.broadcast();
+
+  @override
+  Future<void> get ready async {}
+
+  @override
+  Stream<String> get transcripts => _transcripts.stream;
+
+  @override
+  Future<String> get finalTranscript async => transcript;
+
+  @override
+  void addAudio(Uint8List pcmS16le) {}
+
+  @override
+  Future<String> finish({
+    Duration timeout = const Duration(seconds: 10),
+  }) async => transcript;
+
+  @override
+  Future<void> cancel() async {
+    await _transcripts.close();
   }
 }

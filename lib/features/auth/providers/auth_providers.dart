@@ -340,6 +340,13 @@ final selfHostedApiTokenProvider = Provider<String>((ref) {
   return selfHostedApiToken;
 });
 
+/// 是否启用自建代理模式（[selfHostedApiTokenProvider] 去掉空白后非空）。
+///
+/// 自建中转层只实现同步音频上传评估，不提供官方实时 ASR 会话。
+final selfHostedProxyModeProvider = Provider<bool>((ref) {
+  return ref.watch(selfHostedApiTokenProvider).trim().isNotEmpty;
+});
+
 Session _createSelfHostedSession(String accessToken) => Session(
   accessToken: accessToken,
   tokenType: 'bearer',
